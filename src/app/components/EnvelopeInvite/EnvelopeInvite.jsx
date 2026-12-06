@@ -236,7 +236,7 @@ export default function EnvelopeInvite({
 }) {
   // 0: closed, 1: slow envelope opening + staged image reveal, 2: flaps fully open, 3: envelope fades away and scrolling unlocks
   const [step, setStep] = useState(0);
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(null);
   const [matchReady, setMatchReady] = useState(false);
   const [matchLit, setMatchLit] = useState(false);
   const [matchOffset, setMatchOffset] = useState({ x: 0, y: 0 });
@@ -252,7 +252,9 @@ export default function EnvelopeInvite({
   const matchDragRef = useRef(false);
   const scRef = useRef(null);
   const timersRef = useRef([]);
-
+useEffect(() => {
+  setNow(new Date());
+}, []);
   // Read the invitation date (DD.MM.YYYY) so the countdown follows dateLabel.
   const weddingDate = (() => {
     const parts = String(dateLabel).match(/(\d{1,2})\s*[.\/-]\s*(\d{1,2})\s*[.\/-]\s*(\d{4})/);
@@ -261,9 +263,12 @@ export default function EnvelopeInvite({
     return Number.isNaN(date.getTime()) ? null : date;
   })();
 
-  const remainingDays = weddingDate
-    ? Math.max(0, Math.ceil((weddingDate.getTime() - now.getTime()) / 86400000))
-    : 0;
+const remainingDays = weddingDate && now
+  ? Math.max(
+      0,
+      Math.ceil((weddingDate.getTime() - now.getTime()) / 86400000)
+    )
+  : 0;
   const countdown = [
     { key: "years", label: "Years", value: Math.floor(remainingDays / 365) },
     { key: "months", label: "Months", value: Math.floor((remainingDays % 365) / 30) },
