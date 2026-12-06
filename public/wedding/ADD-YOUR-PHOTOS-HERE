@@ -1,0 +1,14 @@
+Add your real wedding photos to this folder using these exact names:
+"
+"gallery-01.jpg  - a ceremony / couple portrait (timeline section)
+"
+"gallery-02.jpg  - venue / ballroom photo (venue section)
+"
+"gallery-03.jpg  - a close-up / detail / couple photo (gallery section)
+
+"
+"The hero already uses /public/envelope/hero-couple.webp from the supplied project.
+"
+"You can use .webp or .jpg, but if you change the extension, update WEDDING.gallery in
+"
+"src/app/components/EnvelopeInvite/EnvelopeInvite.jsx as well.
