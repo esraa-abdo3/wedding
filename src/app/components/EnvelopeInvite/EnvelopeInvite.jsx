@@ -428,7 +428,7 @@ function EnvelopeShowcase({ hostNames, rootRef, revealEnabled }) {
 }
 
 export default function EnvelopeInvite({
-  hostNames = ["Esraa", "Moamen"],
+  hostNames = ["Laila", "Nouh"],
   dateLabel = "11. 11. 2027",
   photoSrc = "/envelope/hero-couple.jpg",
   venue = { script: "Our", title: "THE VENUE", subtitle: "Ceremony & Reception" },
