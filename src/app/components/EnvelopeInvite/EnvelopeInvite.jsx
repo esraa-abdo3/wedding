@@ -129,7 +129,227 @@ function SketchFlutesIcon() {
 
 /* ===== Collage section (before the Timeline): envelope, chandelier, polaroids, bouquets, swan, vinyl, seal =====
    Everything appears one after another when the section first scrolls into view. */
-function EnvelopeShowcase({ hostNames }) {
+/* ===== Fireworks for the "Dear friends and family" block =====
+   Launches from the bottom of the block, bursts into shapes (heart, ring, star, spray),
+   plays a fixed run of bursts, then settles so it never fights the reading. */
+const FW_PALETTE = ["#ffd7a0", "#ffe9c6", "#f6c6ae", "#fff7ea", "#e9c489", "#ffb9a6"];
+
+function Fireworks({ rootRef, enabled }) {
+  const canvasRef = useRef(null);
+  const [armed, setArmed] = useState(false);
+  const [played, setPlayed] = useState(false);
+
+  useEffect(() => {
+    if (!enabled || played) return;
+    const canvas = canvasRef.current;
+    const root = rootRef && rootRef.current;
+    if (!canvas || !root) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setArmed(true);
+            io.disconnect();
+          }
+        });
+      },
+      { root, threshold: 0.25, rootMargin: "0px 0px -15% 0px" }
+    );
+    io.observe(canvas);
+    return () => io.disconnect();
+  }, [enabled, played, rootRef]);
+
+  useEffect(() => {
+    if (!armed) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    setPlayed(true);
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let w = 1;
+    let h = 1;
+    const size = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = Math.max(1, rect.width);
+      h = Math.max(1, rect.height);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    size();
+    window.addEventListener("resize", size);
+
+    const parts = [];
+    const launches = [
+      { t: 0.2, shape: "heart" },
+      { t: 0.95, shape: "ring" },
+      { t: 1.85, shape: "star" },
+      { t: 2.8, shape: "burst" },
+      { t: 3.9, shape: "heart" },
+      { t: 5.1, shape: "star" },
+      { t: 6.4, shape: "ring" },
+    ];
+    let next = 0;
+    let raf = 0;
+    let last = performance.now() / 1000;
+    let elapsed = 0;
+    let dead = false;
+
+    const shapePoint = (shape, i, n) => {
+      const t = (i / n) * Math.PI * 2;
+      if (shape === "heart") {
+        const x = 16 * Math.sin(t) ** 3;
+        const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        return { x: x / 17, y: y / 17 };
+      }
+      if (shape === "star") {
+        const k = i % 2 === 0 ? 1 : 0.44;
+        return { x: Math.sin(t) * k, y: -Math.cos(t) * k };
+      }
+      if (shape === "ring") return { x: Math.sin(t) * 0.94, y: -Math.cos(t) * 0.94 };
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random());
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+    };
+
+    const explode = (x, y, shape) => {
+      const n = shape === "burst" ? 104 : 92;
+      const radius = Math.min(w, h) * (shape === "burst" ? 0.44 : 0.4);
+      const c1 = FW_PALETTE[Math.floor(Math.random() * FW_PALETTE.length)];
+      const c2 = FW_PALETTE[Math.floor(Math.random() * FW_PALETTE.length)];
+      for (let i = 0; i < n; i += 1) {
+        const pt = shapePoint(shape, i, n);
+        const jitter = 0.9 + Math.random() * 0.2;
+        const speed = radius * 6.1 * jitter;
+        const life = 1.05 + Math.random() * 0.95;
+        parts.push({
+          kind: "spark",
+          x,
+          y,
+          vx: pt.x * speed,
+          vy: pt.y * speed,
+          life,
+          maxLife: life,
+          size: 1.1 + Math.random() * 1.4,
+          color: Math.random() < 0.72 ? c1 : c2,
+          twinkle: Math.random() * Math.PI * 2,
+        });
+      }
+      parts.push({ kind: "flash", x, y, life: 0.26, maxLife: 0.26, radius: radius * 0.8, color: c1 });
+    };
+
+    const launch = (shape) => {
+      parts.push({
+        kind: "rocket",
+        x: w * (0.18 + Math.random() * 0.64),
+        y: h + 4,
+        vx: (Math.random() - 0.5) * 24,
+        vy: -h * 0.95,
+        targetY: h * (0.12 + Math.random() * 0.26),
+        life: 2,
+        maxLife: 2,
+        size: 1.7,
+        color: FW_PALETTE[0],
+        shape,
+      });
+    };
+
+    const frame = (nowMs) => {
+      if (dead) return;
+      const now = nowMs / 1000;
+      const dt = Math.min(0.05, Math.max(0.001, now - last));
+      last = now;
+      elapsed += dt;
+
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "rgba(0,0,0,0.24)";
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "lighter";
+
+      while (next < launches.length && elapsed >= launches[next].t) {
+        launch(launches[next].shape);
+        next += 1;
+      }
+
+      for (let i = parts.length - 1; i >= 0; i -= 1) {
+        const p = parts[i];
+        if (p.kind === "flash") {
+          p.life -= dt;
+          if (p.life <= 0) {
+            parts.splice(i, 1);
+            continue;
+          }
+          const k = p.life / p.maxLife;
+          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius);
+          grad.addColorStop(0, p.color);
+          grad.addColorStop(0.35, "rgba(255, 214, 150, 0.35)");
+          grad.addColorStop(1, "rgba(255, 190, 120, 0)");
+          ctx.globalAlpha = k * k * 0.34;
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, 6.2832);
+          ctx.fill();
+          continue;
+        }
+        if (p.kind === "rocket") {
+          p.vy += 130 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, 6.2832);
+          ctx.fill();
+          if (p.y <= p.targetY || p.vy >= -40) {
+            explode(p.x, p.y, p.shape);
+            parts.splice(i, 1);
+          }
+          continue;
+        }
+        const drag = Math.pow(0.9, dt * 60);
+        p.vx *= drag;
+        p.vy = p.vy * drag + 95 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+          parts.splice(i, 1);
+          continue;
+        }
+        const k = p.life / p.maxLife;
+        const twinkle = 0.6 + 0.4 * Math.sin((p.maxLife - p.life) * 20 + p.twinkle);
+        ctx.globalAlpha = Math.max(0, k * k * twinkle);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * (0.45 + k * 0.75), 0, 6.2832);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+
+      if (parts.length > 0 || next < launches.length) {
+        raf = requestAnimationFrame(frame);
+      } else {
+        ctx.clearRect(0, 0, w, h);
+      }
+    };
+    raf = requestAnimationFrame(frame);
+
+    return () => {
+      dead = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", size);
+    };
+  }, [armed]);
+
+  return <canvas ref={canvasRef} className={styles.fireworks} aria-hidden="true" />;
+}
+
+function EnvelopeShowcase({ hostNames, rootRef, revealEnabled }) {
   const secRef = useRef(null);
   const [shown, setShown] = useState(false);
 
@@ -194,6 +414,7 @@ function EnvelopeShowcase({ hostNames }) {
       </section>
 
       <section className={`${styles.dearSection} ${styles.reveal}`} data-reveal>
+        <Fireworks rootRef={rootRef} enabled={revealEnabled} />
         <h2 className={`${styles.dearTitle} ${script.className} ${styles.st}`} style={{ "--d": "0.15s" }}>
           Dear friends and family,
         </h2>
@@ -341,18 +562,18 @@ const remainingDays = weddingDate && now
 
   useEffect(() => {
     const root = scRef.current;
-    if (!root) return;
+    if (!root || step === 0) return;
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) entry.target.classList.add(styles.in);
         });
       },
-      { root, threshold: 0.14 }
+      { root, threshold: 0.14, rootMargin: "0px 0px -25% 0px" }
     );
     root.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, []);
+  }, [step]);
 
   const renderIcon = (kind) => {
     if (kind === "rings") return <SketchRingsIcon />;
@@ -513,7 +734,7 @@ const remainingDays = weddingDate && now
               </div>
             </section>
 
-            <EnvelopeShowcase hostNames={hostNames} />
+            <EnvelopeShowcase hostNames={hostNames} rootRef={scRef} revealEnabled={step !== 0} />
 
 <section className={`${styles.venueSection} ${styles.reveal}`} data-reveal>
   <div className={`${styles.venueCard} ${styles.st}`} style={{ "--d": "0.1s" }}>
